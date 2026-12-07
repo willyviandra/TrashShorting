@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Level 8 – Kesalahan Berantai</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100vw; height: 100vh; overflow: hidden; font-family: sans-serif; background: #000; }
+
+    #game-wrapper { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #000; }
+    #game-container {
+      position: relative;
+      width:  min(100vw, calc(100vh * 1440 / 1025));
+      height: min(100vh, calc(100vw * 1025 / 1440));
+    }
+    #game-container > .bg-img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+    /* Dark penalty overlay */
+    #dark-overlay {
+      position: absolute; inset: 0;
+      background: rgba(0,0,0,0);
+      pointer-events: none; z-index: 800;
+      transition: background 0.4s;
+    }
+    #dark-overlay.dim    { background: rgba(0,0,0,0.38); }
+    #dark-overlay.danger { background: rgba(80,0,0,0.52); }
+
+    /* HUD */
+    #hud { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; padding: 10px 18px; z-index: 100; }
+    #back-btn { cursor: pointer; height: 44px; width: auto; margin-top: 18px; margin-left: 14px; filter: drop-shadow(1px 1px 4px rgba(0,0,0,0.6)); transition: transform 0.15s; }
+    #back-btn:hover { transform: scale(1.08); }
+    #progress {
+      position: absolute;
+      left: 14px; top: 105px;
+      z-index: 100;
+      background: linear-gradient(145deg, rgba(10,25,55,0.90), rgba(0,0,0,0.80));
+      border: 1.5px solid rgba(100,180,255,0.22);
+      border-radius: 16px;
+      padding: 9px 16px;
+      font-size: clamp(11px,1.25vw,15px);
+      font-weight: bold;
+      color: white;
+      text-shadow: 1px 1px 4px #000;
+      white-space: nowrap;
+      box-shadow: 0 4px 18px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.07);
+      line-height: 2.0;
+      min-width: 120px;
+    }
+    #prog-done, #prog-total { color: #ffd700; }
+    #prog-correct { color: #44ff88; }
+    #prog-wrong   { color: #ff6b6b; }
+    #stars-hud { position: absolute; top: 10px; right: 18px; font-size: 36px; z-index: 100; letter-spacing: 6px; display: flex; gap: 4px; }
+    #stars-hud .star { transition: color 0.3s, text-shadow 0.3s; color: rgba(255,255,255,0.35); }
+    #stars-hud .star.lit { color: #fff; text-shadow: 0 0 12px #fff, 0 0 24px #ffe066; }
+    #timer-hud { position: absolute; top: 58px; right: 18px; font-size: clamp(13px,1.6vw,20px); font-weight: bold; color: white; z-index: 100; background: rgba(0,0,0,0.55); padding: 4px 12px; border-radius: 14px; text-shadow: 1px 1px 4px #000; white-space: nowrap; }
+    #timer-hud.warning { color: #ff6b6b; animation: pulse 0.6s infinite alternate; }
+    @keyframes pulse { from{opacity:1} to{opacity:0.4} }
+    #lives-hud { position: absolute; top: 96px; right: 18px; font-size: clamp(16px,2vw,26px); z-index: 100; letter-spacing: 4px; }
+    #lives-hud .heart.lost { opacity: 0.2; }
+
+    /* Speed indicator */
+    #speed-hud { position: absolute; top: 130px; right: 18px; font-size: clamp(11px,1.3vw,16px); font-weight: bold; color: #ffe066; z-index: 100; background: rgba(0,0,0,0.55); padding: 4px 10px; border-radius: 14px; text-shadow: 1px 1px 4px #000; white-space: nowrap; }
+    #speed-hud.fast   { color: #ff9900; }
+    #speed-hud.faster { color: #ff4400; animation: sglow 0.7s infinite alternate; }
+    #speed-hud.max    { color: #ff0000; animation: sglow 0.4s infinite alternate; }
+    @keyframes sglow { from{text-shadow:1px 1px 4px #000} to{text-shadow:0 0 14px #ff4400,1px 1px 4px #000} }
+
+    /* Chain mistake counter */
+    #chain-hud {
+      position: absolute; top: 164px; right: 18px;
+      font-size: clamp(12px,1.4vw,17px); font-weight: bold;
+      color: #ff6666; z-index: 100;
+      background: rgba(0,0,0,0.60); padding: 4px 10px; border-radius: 14px;
+      text-shadow: 1px 1px 4px #000; white-space: nowrap;
+      transition: color 0.3s;
+    }
+    #chain-hud.danger { color: #ff0000; animation: sglow 0.35s infinite alternate; }
+
+    /* Chain penalty popup */
+    #chain-popup {
+      position: absolute; top: 15%; left: 50%; transform: translateX(-50%);
+      font-size: clamp(20px,2.8vw,40px); font-weight: bold;
+      color: #ff2222; z-index: 900;
+      text-shadow: 0 0 24px #ff0000, 2px 2px 8px #000;
+      pointer-events: none; opacity: 0;
+      white-space: nowrap; text-align: center;
+      transition: opacity 0.3s;
+    }
+
+    /* Combo */
+    #combo-hud { position: absolute; top: 30%; left: 50%; transform: translateX(-50%); font-size: clamp(16px,2.4vw,32px); font-weight: bold; color: #ffd700; z-index: 600; text-shadow: 0 0 18px #ff8800, 2px 2px 8px #000; pointer-events: none; opacity: 0; transition: opacity 0.3s; white-space: nowrap; }
+    #bonus-hud { position: absolute; top: 22%; left: 50%; transform: translateX(-50%); font-size: clamp(20px,2.8vw,38px); font-weight: bold; color: #44ffaa; z-index: 601; text-shadow: 0 0 20px #00ff88, 2px 2px 8px #000; pointer-events: none; opacity: 0; transition: opacity 0.4s; white-space: nowrap; }
+
+    /* Trash */
+    .trash-item { position: absolute; width: 10%; aspect-ratio: 1; cursor: grab; z-index: 50; user-select: none; }
+    .trash-item img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; filter: drop-shadow(2px 4px 6px rgba(0,0,0,0.5)); }
+    .trash-item.dragging { cursor: grabbing; z-index: 999; filter: drop-shadow(0 0 14px rgba(255,255,100,0.9)); }
+    .trash-item.b3-glow img { animation: b3pulse 1.2s ease-in-out infinite alternate; }
+    @keyframes b3pulse { from{filter:drop-shadow(0 0 6px rgba(255,60,0,0.6)) drop-shadow(2px 4px 6px rgba(0,0,0,.5))} to{filter:drop-shadow(0 0 14px rgba(255,60,0,1)) drop-shadow(2px 4px 6px rgba(0,0,0,.5))} }
+
+    /* Bins */
+    #bins { position: absolute; bottom: 2%; left: 0; right: 0; display: grid; grid-template-columns: repeat(3, 1fr); justify-items: center; align-items: end; z-index: 60; padding: 0 6%; }
+    .bin { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+    .bin img { width: min(17vw, 170px); height: min(17vw, 170px); object-fit: contain; display: block; filter: drop-shadow(0 4px 8px rgba(0,0,0,0.5)); transition: filter 0.2s, transform 0.2s; }
+    .bin-label { color: white; font-size: clamp(10px,1.2vw,16px); font-weight: bold; text-shadow: 1px 1px 4px #000; white-space: nowrap; background: rgba(0,0,0,0.65); padding: 4px 12px; border-radius: 8px; transition: opacity 0.8s; }
+    .bin-label.hidden-label { opacity: 0; pointer-events: none; }
+    .bin.highlight img { filter: drop-shadow(0 0 16px yellow) drop-shadow(0 4px 8px rgba(0,0,0,0.5)); transform: scale(1.08); }
+    .bin#bin-b3.highlight img { filter: drop-shadow(0 0 18px #ff4400) drop-shadow(0 4px 8px rgba(0,0,0,0.5)); transform: scale(1.08); }
+    @keyframes shake { 0%,100%{transform:translateX(0)} 20%{transform:translateX(-8px)} 40%{transform:translateX(8px)} 60%{transform:translateX(-6px)} 80%{transform:translateX(6px)} }
+    .bin.shake img { animation: shake 0.4s ease; }
+
+    /* Screen shake */
+    @keyframes screenshake {
+      0%,100%{transform:translate(0,0)}
+      20%{transform:translate(-6px,3px)}
+      40%{transform:translate(6px,-3px)}
+      60%{transform:translate(-4px,4px)}
+      80%{transform:translate(4px,-2px)}
+    }
+    #game-container.screenshake { animation: screenshake 0.45s ease; }
+
+    /* Feedback */
+    #feedback { position: absolute; top: 40%; left: 50%; transform: translateX(-50%); font-size: clamp(18px,2.8vw,36px); font-weight: bold; z-index: 900; pointer-events: none; opacity: 0; transition: opacity 0.3s; text-shadow: 2px 2px 8px #000; white-space: nowrap; }
+
+    /* Edu B3 */
+    #edu-box { position: absolute; bottom: 28%; left: 50%; transform: translateX(-50%); background: rgba(170,0,0,0.92); color: white; font-size: clamp(12px,1.4vw,17px); font-weight: bold; padding: 10px 22px; border-radius: 14px; z-index: 850; display: none; text-align: center; max-width: 72%; box-shadow: 0 4px 20px rgba(255,0,0,0.5); pointer-events: none; }
+
+    /* Game Over */
+    #gameover-screen { position: absolute; inset: 0; background: rgba(150,0,0,0.88); display: none; flex-direction: column; align-items: center; justify-content: center; z-index: 1100; color: white; text-align: center; }
+    #gameover-screen h1 { font-size: 52px; margin-bottom: 10px; }
+    #gameover-screen p  { font-size: 20px; color: #fdd; margin-bottom: 24px; }
+
+    /* Result */
+    #result-screen { position: absolute; inset: 0; background: rgba(0,0,0,0.85); display: none; flex-direction: column; align-items: center; justify-content: center; z-index: 1000; color: white; text-align: center; }
+    #result-screen h1 { font-size: 44px; margin-bottom: 10px; }
+    #result-stars { font-size: 64px; letter-spacing: 8px; margin: 14px 0; text-shadow: 0 2px 12px #ffd700; }
+    #result-msg   { font-size: 20px; margin-bottom: 10px; color: #ddd; }
+    #result-count { font-size: 18px; margin-bottom: 24px; color: #aaa; }
+    #result-screen button, #gameover-screen button { padding: 13px 30px; font-size: 18px; border: none; border-radius: 12px; cursor: pointer; margin: 8px; color: white; }
+    #btn-retry, #btn-retry2 { background: #e67e22; } #btn-retry:hover, #btn-retry2:hover { background: #ca6f1e; }
+    #btn-next { background: #27ae60; } #btn-next:hover { background: #1e8449; }
+    #btn-next:disabled { background: #555; cursor: not-allowed; opacity: 0.6; }
+    #btn-menu, #btn-menu2 { background: #2980b9; } #btn-menu:hover, #btn-menu2:hover { background: #1a6a99; }
+    /* ── QUIZ MODAL ── */
+    #quiz-modal { position:absolute;inset:0;background:rgba(0,0,40,.88);display:none;align-items:center;justify-content:center;z-index:1200; }
+    #quiz-modal.active { display:flex; }
+    #quiz-inner { background:linear-gradient(135deg,#1e1b4b,#312e81);border:2px solid #818cf8;border-radius:20px;padding:28px 32px;max-width:72%;text-align:center;color:#fff;box-shadow:0 8px 40px rgba(0,0,0,.7); }
+    #quiz-header { font-size:12px;color:#a5b4fc;letter-spacing:1px;text-transform:uppercase;margin-bottom:10px; }
+    #quiz-q { font-size:clamp(14px,2vw,22px);font-weight:bold;margin-bottom:20px;line-height:1.4; }
+    #quiz-opts { display:flex;gap:10px;justify-content:center;flex-wrap:wrap; }
+    .qbtn { padding:10px 22px;font-size:clamp(12px,1.5vw,17px);border:2px solid rgba(165,180,252,.4);background:rgba(99,102,241,.2);border-radius:12px;cursor:pointer;color:#fff;transition:all .15s;font-family:sans-serif; }
+    .qbtn:hover:not(:disabled) { background:rgba(99,102,241,.45);transform:scale(1.05); }
+    .qbtn.correct { background:#16a34a;border-color:#4ade80;pointer-events:none; }
+    .qbtn.wrong   { background:#b91c1c;border-color:#f87171;pointer-events:none; }
+    .qbtn:disabled { opacity:.6;cursor:default; }
+    #quiz-fb { margin-top:14px;font-size:clamp(12px,1.4vw,16px);min-height:22px;font-weight:bold; }
+
+    /* ── MASCOT ── */
+    #mascot { position:absolute; top:10px; left:55%; transform:translateX(-50%); z-index:110; text-align:center; pointer-events:none; display:flex; flex-direction:column; align-items:center; }
+    #mascot-face { font-size:clamp(36px,4.2vw,60px); line-height:1; filter:drop-shadow(0 2px 6px rgba(0,0,0,.6)); }
+    #mascot-face.mbounce { animation:mascotBounce .45s ease; }
+    @keyframes mascotBounce { 0%{transform:scale(1) rotate(0deg)} 30%{transform:scale(1.45) rotate(-10deg)} 65%{transform:scale(.88) rotate(5deg)} 100%{transform:scale(1) rotate(0deg)} }
+    #mascot-bubble { background:rgba(0,0,0,.75); color:#fff; font-size:clamp(9px,.95vw,13px); border-radius:8px; padding:3px 9px; margin-top:5px; opacity:0; transition:opacity .25s; white-space:nowrap; font-weight:bold; }
+    #mascot-bubble.show { opacity:1; }
+  </style>
+  <link rel="stylesheet" href="fx/fx.css">
+  <script src="fx/boot.js"></script>
+</head>
+<body>
+  <div id="game-wrapper">
+   <div id="game-container">
+    <img src="tampilan level/t8.png" class="bg-img" alt="bg" />
+
+    <!-- Overlay gelap saat penalti -->
+    <div id="dark-overlay"></div>
+
+    <div id="hud">
+      <img src="asset tombol/back2.png" id="back-btn" onclick="goBack()" alt="Kembali" />
+    </div>
+    <div id="progress">
+      <div>📦 <span id="prog-done">0</span> <span style="opacity:0.5">/</span> <span id="prog-total">0</span></div>
+      <div>✅ <span id="prog-correct">0</span> &nbsp;&nbsp; ❌ <span id="prog-wrong">0</span></div>
+    </div>
+    <div id="stars-hud">
+      <span class="star" id="star1">★</span>
+      <span class="star" id="star2">★</span>
+      <span class="star" id="star3">★</span>
+    </div>
+    <div id="timer-hud">⏱️ <span id="timer-val">70</span>s</div>
+    <div id="lives-hud">
+      <span class="heart" id="heart1">❤️</span>
+      <span class="heart" id="heart2">❤️</span>
+      <span class="heart" id="heart3">❤️</span>
+    </div>
+    <div id="speed-hud">🔥 Normal</div>
+    <div id="chain-hud">⚠️ Untai: <span id="chain-val">0</span>/2</div>
+    <div id="chain-popup"></div>
+    <div id="combo-hud"></div>
+    <div id="bonus-hud"></div>
+
+    <!-- 3 tong — label tersembunyi dari awal -->
+    <div id="bins">
+      <div class="bin" id="bin-organik" data-type="organik"
+           data-img-default="tempat sampah/organb.png"
+           data-img-open="tempat sampah/ort.png">
+        <img src="tempat sampah/organb.png" alt="Organik" />
+        <div class="bin-label hidden-label">🌿 Organik</div>
+      </div>
+      <div class="bin" id="bin-anorganik" data-type="anorganik"
+           data-img-default="tempat sampah/nonb.png"
+           data-img-open="tempat sampah/ant.png">
+        <img src="tempat sampah/nonb.png" alt="Anorganik" />
+        <div class="bin-label hidden-label">♻️ Anorganik</div>
+      </div>
+      <div class="bin" id="bin-b3" data-type="b3"
+           data-img-default="tempat sampah/b3b.png"
+           data-img-open="tempat sampah/b3t.png">
+        <img src="tempat sampah/b3b.png" alt="B3" />
+        <div class="bin-label hidden-label">☠️ B3</div>
+      </div>
+    </div>
+
+    <div id="feedback"></div>
+
+    <div id="mascot">
+      <span id="mascot-face">😊</span>
+      <div id="mascot-bubble"></div>
+    </div>
+    <div id="edu-box"></div>
+
+    <div id="gameover-screen">
+      <h1>💀 Game Over!</h1>
+      <p>Nyawa habis! Jangan salah 2 kali berturut-turut!</p>
+      <button id="btn-retry2" onclick="restartGame()">🔄 Coba Lagi</button>
+      <button id="btn-menu2" onclick="goBack()">🏠 Menu Level</button>
+    </div>
+
+    <div id="result-screen">
+      <h1>Level 8 Selesai!</h1>
+      <div id="result-stars">☆☆☆</div>
+      <div id="result-msg"></div>
+      <div id="result-count"></div>
+      <button id="btn-retry" onclick="restartGame()">🔄 Coba Lagi</button>
+      <button id="btn-next" onclick="goNext()">▶ Level 9</button>
+      <button id="btn-menu" onclick="goBack()">🏠 Menu Level</button>
+    </div>
+
+    <div id="quiz-modal">
+      <div id="quiz-inner">
+        <div id="quiz-header">❓ Kuis Pengetahuan</div>
+        <div id="quiz-q"></div>
+        <div id="quiz-opts"></div>
+        <div id="quiz-fb"></div>
+      </div>
+    </div>
+
+   </div>
+  </div>
+
+  <script>
+    const trashPool = [
+      // Organik (8)
+      { src: 'sampah organik/apel.png',        type: 'organik' },
+      { src: 'sampah organik/daun.png',        type: 'organik' },
+      { src: 'sampah organik/pisang.png',      type: 'organik' },
+      { src: 'sampah organik/pizza.png',       type: 'organik' },
+      { src: 'sampah organik/rumput.png',      type: 'organik' },
+      { src: 'sampah organik/sayur.png',       type: 'organik' },
+      { src: 'sampah organik/tulang.png',      type: 'organik' },
+      { src: 'sampah organik/tulangikan.png',  type: 'organik' },
+      // Anorganik (7)
+      { src: 'sampah anorganik/botol.png',     type: 'anorganik' },
+      { src: 'sampah anorganik/cup.png',       type: 'anorganik' },
+      { src: 'sampah anorganik/jus.png',       type: 'anorganik' },
+      { src: 'sampah anorganik/kardus.png',    type: 'anorganik' },
+      { src: 'sampah anorganik/kemasan.png',   type: 'anorganik' },
+      { src: 'sampah anorganik/keresek.png',   type: 'anorganik' },
+      { src: 'sampah anorganik/stero.png',     type: 'anorganik' },
+      // B3 (7)
+      { src: 'sampah b3/aki-removebg-preview.png',        type: 'b3' },
+      { src: 'sampah b3/batre-removebg-preview.png',      type: 'b3' },
+      { src: 'sampah b3/hp-removebg-preview.png',         type: 'b3' },
+      { src: 'sampah b3/lampu-removebg-preview.png',      type: 'b3' },
+      { src: 'sampah b3/medis-removebg-preview.png',      type: 'b3' },
+      { src: 'sampah b3/obat-removebg-preview.png',       type: 'b3' },
+      { src: 'sampah b3/obat_sirup-removebg-preview.png', type: 'b3' },
+    ];
+
+    const eduMessages = {
+      'sampah b3/aki-removebg-preview.png':        '⚠️ Aki — asam sulfat & timbal. Sangat berbahaya!',
+      'sampah b3/batre-removebg-preview.png':      '⚠️ Baterai — merkuri & kadmium. Jangan buang sembarangan!',
+      'sampah b3/hp-removebg-preview.png':         '⚠️ HP bekas — timbal & litium. Perlu daur ulang khusus!',
+      'sampah b3/lampu-removebg-preview.png':      '⚠️ Lampu neon — uap merkuri sangat berbahaya!',
+      'sampah b3/medis-removebg-preview.png':      '⚠️ Limbah medis — kuman & bahan kimia berbahaya!',
+      'sampah b3/obat-removebg-preview.png':       '⚠️ Obat kadaluarsa — harus ke tempat B3 khusus!',
+      'sampah b3/obat_sirup-removebg-preview.png': '⚠️ Obat sirup kadaluarsa — termasuk limbah B3!',
+    };
+
+    const SPEED_PHASES = [
+      { speed: 2.2, label: '🔥 Normal',    cls: '',       startAt:  0 },
+      { speed: 2.8, label: '🔥 Cepat!',   cls: 'fast',   startAt: 16 },
+      { speed: 3.4, label: '🔥 Kilat!',   cls: 'faster', startAt: 34 },
+      { speed: 4.1, label: '🔥🔥 BAHAYA!', cls: 'max',    startAt: 54 },
+    ];
+
+    const TIMER_START    = 70;
+    const MAX_LIVES      = 3;
+    const SPAWN_INTERVAL = 1450;
+    const COMBO_NEEDED   = 4;
+    const BONUS_SECONDS  = 5;
+    // Chain penalty: 2 consecutive wrong → penalty
+    const CHAIN_LIMIT    = 2;
+    const PENALTY_SECS   = 10; // seconds deducted
+    const DIM_DURATION   = 3000; // ms overlay stays dark
+
+    const BELT_X_START = 149  / 1440;
+    const BELT_X_END   = 1239 / 1440;
+    const BELT_Y       = 600  / 1025;
+
+    let correct = 0, wrong = 0, missed = 0, doneItems = 0;
+    const bgMusic = new Audio('sound/susah.mp3'); bgMusic.loop = true; bgMusic.volume = 0.4;
+    const benarSfx = new Audio('sound/benar.wav');
+    const salahSfx = new Audio('sound/salah.wav');
+    const totalTrash = trashPool.length;
+    let lives = MAX_LIVES;
+    let queue = [], activeItems = [];
+    let dragItem = null, dragEl = null;
+    let dragOffsetX = 0, dragOffsetY = 0, isDragging = false;
+    let spawnTimer = null, timerInterval = null;
+    let timeLeft = TIMER_START, gameOver = false;
+    let combo = 0, currentPhaseIdx = 0, currentSpeed = SPEED_PHASES[0].speed;
+    let chainWrong = 0; // consecutive wrong count
+    let dimTimeout = null;
+
+    function shuffle(a) {
+      const b = [...a];
+      for (let i = b.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]];
+      }
+      return b;
+    }
+    function getContainer() { return document.getElementById('game-container'); }
+    function getBeltY() {
+      const c = getContainer();
+      return c.offsetHeight * BELT_Y - c.offsetWidth * 0.07 / 2;
+    }
+
+    /* ── SPEED PHASE ── */
+    function updateSpeedPhase() {
+      const elapsed = TIMER_START - timeLeft;
+      for (let i = SPEED_PHASES.length - 1; i >= 0; i--) {
+        if (elapsed >= SPEED_PHASES[i].startAt) {
+          if (i !== currentPhaseIdx) {
+            currentPhaseIdx = i;
+            currentSpeed = SPEED_PHASES[i].speed;
+            const hud = document.getElementById('speed-hud');
+            hud.textContent = SPEED_PHASES[i].label;
+            hud.className   = SPEED_PHASES[i].cls;
+            showFeedback('⚡ Belt makin cepat!', '#ffcc00');
+          }
+          break;
+        }
+      }
+    }
+
+    /* ── CHAIN COUNTER HUD ── */
+    function updateChainHUD() {
+      const hud  = document.getElementById('chain-hud');
+      const val  = document.getElementById('chain-val');
+      val.textContent = chainWrong;
+      hud.className   = chainWrong >= 1 ? 'danger' : '';
+    }
+
+    /* ── CHAIN PENALTY ── */
+    function triggerChainPenalty() {
+      // Deduct time
+      timeLeft = Math.max(1, timeLeft - PENALTY_SECS);
+      document.getElementById('timer-val').textContent = timeLeft;
+      if (timeLeft <= 10) document.getElementById('timer-hud').classList.add('warning');
+
+      // Show popup
+      const pop = document.getElementById('chain-popup');
+      pop.textContent = '⚠️ KESALAHAN BERANTAI! −' + PENALTY_SECS + 's';
+      pop.style.opacity = '1';
+      clearTimeout(pop._t);
+      pop._t = setTimeout(() => { pop.style.opacity = '0'; }, 2000);
+
+      // Screen dims to dark red
+      const ov = document.getElementById('dark-overlay');
+      ov.className = 'danger';
+      // Screen shake
+      const gc = getContainer();
+      gc.classList.add('screenshake');
+      gc.addEventListener('animationend', () => gc.classList.remove('screenshake'), { once: true });
+
+      // Clear dim after duration
+      clearTimeout(dimTimeout);
+      dimTimeout = setTimeout(() => {
+        ov.className = '';
+      }, DIM_DURATION);
+
+      // Lose 1 extra life for the chain
+      loseLife();
+
+      // Reset chain
+      chainWrong = 0;
+      updateChainHUD();
+    }
+
+    /* ── STARS ── */
+    function calcStars() {
+      if (correct >= 20 && wrong <= 1 && lives >= 2) return 3;
+      if (correct >= 16 && lives >= 1)               return 2;
+      if (correct >= 12)                             return 1;
+      return 0;
+    }
+    function updateStarsHUD() {
+      const s = calcStars();
+      for (let i = 1; i <= 3; i++)
+        document.getElementById('star' + i).classList.toggle('lit', i <= s);
+    }
+
+    /* ── LIVES ── */
+    function loseLife() {
+      if (lives <= 0 || gameOver) return;
+      lives--;
+      document.getElementById('heart' + (lives + 1)).classList.add('lost');
+      if (lives <= 0) triggerGameOver();
+    }
+    function resetLivesHUD() {
+      lives = MAX_LIVES;
+      for (let i = 1; i <= MAX_LIVES; i++) document.getElementById('heart' + i).classList.remove('lost');
+    }
+
+    /* ── TIMER ── */
+    function startTimer() {
+      timeLeft = TIMER_START;
+      document.getElementById('timer-val').textContent = timeLeft;
+      document.getElementById('timer-hud').classList.remove('warning');
+      timerInterval = setInterval(() => {
+        if (gameOver) { clearInterval(timerInterval); return; }
+        timeLeft--;
+        document.getElementById('timer-val').textContent = timeLeft;
+        if (timeLeft <= 10) document.getElementById('timer-hud').classList.add('warning');
+        if (timeLeft <= 0)  { clearInterval(timerInterval); endByTimer(); return; }
+        updateSpeedPhase();
+      }, 1000);
+    }
+    function addTime(sec) {
+      timeLeft = Math.min(timeLeft + sec, TIMER_START + 20);
+      document.getElementById('timer-val').textContent = timeLeft;
+      document.getElementById('timer-hud').classList.remove('warning');
+      const bh = document.getElementById('bonus-hud');
+      bh.textContent = '+' + sec + 's ⏱️'; bh.style.opacity = '1';
+      clearTimeout(bh._t);
+      bh._t = setTimeout(() => { bh.style.opacity = '0'; }, 1500);
+    }
+    function endByTimer() {
+      gameOver = true;
+      clearInterval(spawnTimer);
+      activeItems.forEach(item => { item.moving = false; if (item.raf) cancelAnimationFrame(item.raf); item.el.remove(); });
+      activeItems = []; dragEl = null; dragItem = null;
+      setTimeout(showQuizModal, 500);
+    }
+    function triggerGameOver() {
+      setMascot('cry');
+      gameOver = true;
+      clearInterval(spawnTimer); clearInterval(timerInterval);
+      activeItems.forEach(item => { item.moving = false; if (item.raf) cancelAnimationFrame(item.raf); item.el.remove(); });
+      activeItems = []; dragEl = null; dragItem = null;
+      bgMusic.pause();
+      new Audio('sound/gameover.wav').play().catch(()=>{});
+      document.getElementById('gameover-screen').style.display = 'flex';
+    }
+    function addCombo() {
+      combo++;
+      if (combo >= 2) {
+        const ch = document.getElementById('combo-hud');
+        ch.textContent = '🔥 COMBO ×' + combo + '!';
+        ch.style.opacity = '1';
+        clearTimeout(ch._t);
+        ch._t = setTimeout(() => { ch.style.opacity = '0'; }, 1000);
+      }
+      if (combo > 0 && combo % COMBO_NEEDED === 0) {
+        addTime(BONUS_SECONDS);
+        showFeedback('🎯 COMBO! +' + BONUS_SECONDS + 's', '#44ffaa');
+      }
+    }
+    function resetCombo() {
+      combo = 0;
+      document.getElementById('combo-hud').style.opacity = '0';
+    }
+
+    /* ── GAME FLOW ── */
+    function startGame() {
+      gameOver = false;
+      correct = 0; wrong = 0; missed = 0; doneItems = 0;
+      combo = 0; chainWrong = 0;
+      currentPhaseIdx = 0; currentSpeed = SPEED_PHASES[0].speed;
+      bgMusic.currentTime = 0; bgMusic.play().catch(()=>{});
+      document.getElementById('result-screen').style.display   = 'none';
+      document.getElementById('gameover-screen').style.display = 'none';
+      document.getElementById('edu-box').style.display = 'none';
+      document.getElementById('dark-overlay').className = '';
+      document.getElementById('chain-popup').style.opacity = '0';
+      document.getElementById('combo-hud').style.opacity = '0';
+      document.getElementById('bonus-hud').style.opacity = '0';
+      const sh = document.getElementById('speed-hud');
+      sh.textContent = SPEED_PHASES[0].label; sh.className = SPEED_PHASES[0].cls;
+      updateChainHUD();
+      for (let i = 1; i <= 3; i++) document.getElementById('star' + i).classList.remove('lit');
+      document.getElementById('prog-correct').textContent = 0;
+      document.getElementById('prog-wrong').textContent   = 0;
+      document.getElementById('prog-done').textContent    = 0;
+      document.getElementById('prog-total').textContent   = totalTrash;
+      resetLivesHUD();
+      // Labels selalu tersembunyi di level 8 — uji hafalan
+      document.querySelectorAll('.bin-label').forEach(l => l.classList.add('hidden-label'));
+      queue = shuffle([...trashPool]);
+      activeItems = [];
+      startTimer();
+      spawnOne();
+      spawnTimer = setInterval(() => {
+        if (gameOver) { clearInterval(spawnTimer); return; }
+        if (queue.length > 0) spawnOne();
+        else clearInterval(spawnTimer);
+      }, SPAWN_INTERVAL);
+    }
+
+    function spawnOne() {
+      if (queue.length === 0 || gameOver) return;
+      const data = queue.shift();
+      const container = getContainer();
+      const el = document.createElement('div');
+      el.className = 'trash-item';
+      if (data.type === 'b3') el.classList.add('b3-glow');
+      const startX = container.offsetWidth * BELT_X_START;
+      el.style.left = startX + 'px';
+      el.style.top  = getBeltY() + 'px';
+      const img = document.createElement('img');
+      img.src = data.src; img.alt = data.type;
+      el.appendChild(img); container.appendChild(el);
+      const item = { el, data, x: startX, moving: true, raf: null };
+      activeItems.push(item);
+      el.addEventListener('mousedown', (e) => onMouseDown(e, item));
+      el.addEventListener('touchstart', (e) => onTouchStart(e, item), { passive: false });
+      moveItem(item);
+    }
+
+    function moveItem(item) {
+      if (!item.moving || gameOver) return;
+      item.x += currentSpeed * fxK(item);
+      item.el.style.left = item.x + 'px';
+      const c = getContainer();
+      if (item.x > c.offsetWidth * BELT_X_END) {
+        item.el.remove(); removeActive(item);
+        missed++; doneItems++;
+        resetCombo();
+        // Missed item also counts as wrong for chain
+        chainWrong++;
+        updateChainHUD();
+        if (chainWrong >= CHAIN_LIMIT && !gameOver) triggerChainPenalty();
+        document.getElementById('prog-done').textContent = doneItems;
+        showFeedback('❌ Terlewat!', '#ff5555');
+        updateStarsHUD(); checkAllDone(); return;
+      }
+      item.raf = requestAnimationFrame(() => moveItem(item));
+    }
+
+    function removeActive(item) {
+      const idx = activeItems.indexOf(item);
+      if (idx > -1) activeItems.splice(idx, 1);
+    }
+
+    function checkAllDone() {
+      if (doneItems >= totalTrash && activeItems.length === 0 && !gameOver) {
+        clearInterval(spawnTimer); clearInterval(timerInterval);
+        gameOver = true;
+        setTimeout(showQuizModal, 800);
+      }
+    }
+
+    /* ── DRAG ── */
+    function onMouseDown(e, item) {
+      e.preventDefault();
+      item.moving = false; if (item.raf) cancelAnimationFrame(item.raf);
+      isDragging = true; dragEl = item.el; dragItem = item;
+      const rect = dragEl.getBoundingClientRect();
+      dragOffsetX = e.clientX - rect.left; dragOffsetY = e.clientY - rect.top;
+      dragEl.classList.add('dragging'); highlightBins(true);
+      document.addEventListener('mousemove', onMouseMove);
+      document.addEventListener('mouseup', onMouseUp);
+    }
+    function onMouseMove(e) {
+      if (!isDragging || !dragEl) return;
+      const cRect = getContainer().getBoundingClientRect();
+      dragEl.style.left = (e.clientX - dragOffsetX - cRect.left) + 'px';
+      dragEl.style.top  = (e.clientY - dragOffsetY - cRect.top) + 'px';
+    }
+    function onMouseUp(e) {
+      if (!isDragging || !dragEl) return;
+      finishDrop(e.clientX, e.clientY);
+      document.removeEventListener('mousemove', onMouseMove);
+      document.removeEventListener('mouseup', onMouseUp);
+    }
+    function onTouchStart(e, item) {
+      e.preventDefault();
+      item.moving = false; if (item.raf) cancelAnimationFrame(item.raf);
+      isDragging = true; dragEl = item.el; dragItem = item;
+      const touch = e.touches[0], rect = dragEl.getBoundingClientRect();
+      dragOffsetX = touch.clientX - rect.left; dragOffsetY = touch.clientY - rect.top;
+      dragEl.classList.add('dragging'); highlightBins(true);
+      document.addEventListener('touchmove', onTouchMove, { passive: false });
+      document.addEventListener('touchend', onTouchEnd);
+    }
+    function onTouchMove(e) {
+      e.preventDefault();
+      if (!isDragging || !dragEl) return;
+      const touch = e.touches[0], cRect = getContainer().getBoundingClientRect();
+      dragEl.style.left = (touch.clientX - dragOffsetX - cRect.left) + 'px';
+      dragEl.style.top  = (touch.clientY - dragOffsetY - cRect.top) + 'px';
+    }
+    function onTouchEnd(e) {
+      if (!isDragging || !dragEl) return;
+      const touch = e.changedTouches[0];
+      finishDrop(touch.clientX, touch.clientY);
+      document.removeEventListener('touchmove', onTouchMove);
+      document.removeEventListener('touchend', onTouchEnd);
+    }
+
+    function finishDrop(cx, cy) {
+      isDragging = false;
+      if (dragEl) dragEl.classList.remove('dragging');
+      highlightBins(false);
+      let dropped = false;
+      const bins = document.querySelectorAll('.bin');
+      for (const bin of bins) {
+        const rect = bin.getBoundingClientRect();
+        if (cx >= rect.left && cx <= rect.right && cy >= rect.top && cy <= rect.bottom) {
+          dropped = true;
+          if (bin.dataset.type === dragItem.data.type) {
+            correct++;
+            document.getElementById('prog-correct').textContent = correct;
+            showFeedback('✅ Benar!', '#44ff88');
+            benarSfx.currentTime = 0; benarSfx.play().catch(()=>{});
+            flickBin(bin); addCombo();
+            // Correct → reset chain
+            chainWrong = 0; updateChainHUD();
+            // If screen was dimmed due to chain, restore
+            clearTimeout(dimTimeout);
+            document.getElementById('dark-overlay').className = '';
+          } else {
+            wrong++;
+            document.getElementById('prog-wrong').textContent = wrong;
+            salahSfx.currentTime = 0; salahSfx.play().catch(()=>{});
+            if (dragItem.data.type === 'b3') {
+              const msg = eduMessages[dragItem.data.src];
+              if (msg) showEduBox(msg);
+            }
+            chainWrong++;
+            updateChainHUD();
+            // 1 wrong: light dim warning
+            if (chainWrong === 1) {
+              const ov = document.getElementById('dark-overlay');
+              ov.className = 'dim';
+              clearTimeout(dimTimeout);
+              dimTimeout = setTimeout(() => { ov.className = ''; }, 1500);
+              showFeedback('⚠️ Hati-hati! 1 kesalahan!', '#ffaa00');
+            }
+            if (chainWrong >= CHAIN_LIMIT && !gameOver) {
+              triggerChainPenalty();
+            } else {
+              loseLife();
+            }
+            resetCombo();
+          }
+          doneItems++;
+          document.getElementById('prog-done').textContent = doneItems;
+          updateStarsHUD();
+          const _el = dragEl, _item = dragItem, _bin = bin;
+          dragEl = null; dragItem = null;
+          dropAnimate(_el, _bin, () => { removeActive(_item); if (!gameOver) checkAllDone(); });
+          break;
+        }
+      }
+      if (!dropped && dragItem) {
+        dragEl.style.top = getBeltY() + 'px';
+        dragItem.moving = true; moveItem(dragItem);
+        dragEl = null; dragItem = null;
+      }
+    }
+
+    function dropAnimate(el, binEl, onDone) {
+      const er = el.getBoundingClientRect();
+      const br = binEl.getBoundingClientRect();
+      const dx = (br.left + br.width / 2) - (er.left + er.width / 2);
+      const dy = (br.top + br.height / 2) - (er.top + er.height / 2);
+      el.style.pointerEvents = 'none';
+      el.style.transition = 'transform 0.25s ease-in, opacity 0.25s ease-in';
+      requestAnimationFrame(() => {
+        el.style.transform = `translate(${dx}px, ${dy}px) scale(0.05)`;
+        el.style.opacity = '0';
+      });
+      setTimeout(() => { el.remove(); if (onDone) onDone(); }, 280);
+    }
+
+    function flickBin(bin) {
+      const img = bin.querySelector('img');
+      img.src = bin.dataset.imgOpen;
+      setTimeout(() => { img.src = bin.dataset.imgDefault; }, 800);
+    }
+    function shakeBin(bin) {
+      bin.classList.add('shake');
+      bin.addEventListener('animationend', () => bin.classList.remove('shake'), { once: true });
+    }
+    function highlightBins(on) {
+      document.querySelectorAll('.bin').forEach(b => b.classList.toggle('highlight', on));
+    }
+    function showFeedback(text, color) {
+      const fb = document.getElementById('feedback');
+      fb.textContent = text; fb.style.color = color; fb.style.opacity = '1';
+      clearTimeout(fb._t);
+      fb._t = setTimeout(() => { fb.style.opacity = '0'; }, 1400);
+      if (color === '#44ff88') setMascot('happy');
+      else if (color === '#ffaa00') setMascot('panic');
+      else if (text.includes('Terlewat') || text.includes('lewat')) setMascot('shocked');
+      else setMascot('worried');
+    }
+    function showEduBox(msg) {
+      const box = document.getElementById('edu-box');
+      box.textContent = msg; box.style.display = 'block';
+      clearTimeout(box._t);
+      box._t = setTimeout(() => { box.style.display = 'none'; }, 3500);
+    }
+
+    function showResult() {
+      setMascot('celebrate');
+      const stars = calcStars();
+      document.getElementById('result-stars').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
+      const msgs = ['Coba lagi! Awas rantai salah! 💪', 'Lumayan! 👍', 'Hebat! 😊', 'Sempurna tanpa rantai! 🎉'];
+      document.getElementById('result-msg').textContent   = msgs[stars];
+      document.getElementById('result-count').textContent =
+        `Benar: ${correct} | Salah: ${wrong} | Terlewat: ${missed}`;
+      const btnNext = document.getElementById('btn-next');
+      btnNext.disabled = stars < 1;
+      btnNext.title    = stars < 1 ? 'Raih minimal 1 bintang dulu!' : '';
+      if (stars >= 1) localStorage.setItem('pjg_level_8_done', '1');
+      bgMusic.pause();
+      new Audio('sound/levelup.mp3').play().catch(()=>{});
+      document.getElementById('result-screen').style.display = 'flex';
+    }
+
+    function restartGame() {
+      clearInterval(spawnTimer); clearInterval(timerInterval);
+      clearTimeout(dimTimeout);
+      activeItems.forEach(item => { item.moving = false; if (item.raf) cancelAnimationFrame(item.raf); item.el.remove(); });
+      activeItems = []; dragEl = null; dragItem = null;
+      fxStart();
+    }
+    function goBack() { bgMusic.pause(); sessionStorage.setItem('pjg_from_level','1'); window.location.href = 'index.html'; }
+    function goNext()  { bgMusic.pause(); window.location.href = 'level9.html'; }
+
+    // ── MASCOT ──
+    const _mascotStates = {
+      idle:      { face: '😊', msg: '' },
+      happy:     { face: '🥳', msg: 'Bagus!' },
+      worried:   { face: '😟', msg: 'Hati-hati!' },
+      shocked:   { face: '😱', msg: 'Jangan dilewat!' },
+      panic:     { face: '😰', msg: 'Hampir habis!' },
+      cry:       { face: '😢', msg: 'Game Over...' },
+      celebrate: { face: '🎉', msg: 'Hebat sekali!' }
+    };
+    let _mascotTimer = null;
+    function setMascot(state) {
+      const s = _mascotStates[state] || _mascotStates.idle;
+      const faceEl = document.getElementById('mascot-face');
+      const bubbleEl = document.getElementById('mascot-bubble');
+      if (!faceEl) return;
+      faceEl.textContent = s.face;
+      faceEl.classList.remove('mbounce');
+      void faceEl.offsetWidth;
+      faceEl.classList.add('mbounce');
+      bubbleEl.textContent = s.msg;
+      if (s.msg) bubbleEl.classList.add('show'); else bubbleEl.classList.remove('show');
+      clearTimeout(_mascotTimer);
+      if (state !== 'idle' && state !== 'cry' && state !== 'celebrate') {
+        _mascotTimer = setTimeout(() => setMascot('idle'), 1800);
+      }
+    }
+
+    // ── KUIS ──
+    const levelQuiz = {
+      q: 'Cat tembok bekas termasuk jenis sampah apa?',
+      choices: ['Organik', 'Anorganik', 'B3'],
+      answer: 2,
+      exp: 'Cat mengandung bahan kimia beracun, termasuk sampah Bahan Berbahaya & Beracun (B3).'
+    };
+    function showQuizModal() {
+      const modal = document.getElementById('quiz-modal');
+      document.getElementById('quiz-q').textContent = levelQuiz.q;
+      const opts = document.getElementById('quiz-opts');
+      opts.innerHTML = ''; document.getElementById('quiz-fb').textContent = '';
+      levelQuiz.choices.forEach((ch, i) => {
+        const btn = document.createElement('button');
+        btn.className = 'qbtn'; btn.textContent = ch;
+        btn.onclick = () => answerQuiz(i);
+        opts.appendChild(btn);
+      });
+      modal.classList.add('active');
+    }
+    function answerQuiz(idx) {
+      const btns = document.querySelectorAll('.qbtn');
+      btns.forEach(b => b.disabled = true);
+      const ok = idx === levelQuiz.answer;
+      btns[idx].classList.add(ok ? 'correct' : 'wrong');
+      if (!ok) btns[levelQuiz.answer].classList.add('correct');
+      const fb = document.getElementById('quiz-fb');
+      fb.textContent = ok ? '✅ Benar! ' + levelQuiz.exp : '❌ Salah! ' + levelQuiz.exp;
+      fb.style.color = ok ? '#4ade80' : '#f87171';
+      setTimeout(() => { document.getElementById('quiz-modal').classList.remove('active'); showResult(); }, 2200);
+    }
+
+    fxStart();
+  </script>
+  <script src="fx/fx.js"></script>
+</body>
+</html>

@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#6acfd5">
+  <title>Trash Shorting – Game Edukasi Pemilahan Sampah</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="fx/boot.js"></script>
+</head>
+<body>
+
+  <!-- Latar bersama: langit, awan, ikon melayang -->
+  <div id="scene" aria-hidden="true">
+    <img class="bg" src="tampilan/b.png" alt="" draggable="false">
+    <div class="layer far" id="clouds">
+      <div class="cloud c1"><svg viewBox="0 0 200 100"><g fill="#fffaf8"><circle cx="58" cy="62" r="32"/><circle cx="102" cy="46" r="40"/><circle cx="146" cy="62" r="30"/><rect x="58" y="62" width="88" height="32" rx="16"/></g></svg></div>
+      <div class="cloud c2"><svg viewBox="0 0 200 100"><g fill="#fffaf8"><circle cx="58" cy="62" r="32"/><circle cx="102" cy="46" r="40"/><circle cx="146" cy="62" r="30"/><rect x="58" y="62" width="88" height="32" rx="16"/></g></svg></div>
+      <div class="cloud c3"><svg viewBox="0 0 200 100"><g fill="#fffaf8"><circle cx="58" cy="62" r="32"/><circle cx="102" cy="46" r="40"/><circle cx="146" cy="62" r="30"/><rect x="58" y="62" width="88" height="32" rx="16"/></g></svg></div>
+    </div>
+    <div class="layer near" id="floaters"></div>
+  </div>
+
+  <!-- Splash (butuh satu ketukan agar musik boleh diputar browser) -->
+  <div id="splash" role="button" tabindex="0" aria-label="Ketuk untuk mulai">
+    <div class="title-wrap"><img class="title" src="asset tombol/judul.png" alt="Trash Shorting" draggable="false"></div>
+    <div class="tap">♻️ Ketuk untuk Mulai</div>
+  </div>
+
+  <!-- Menu utama -->
+  <main id="menu" class="screen">
+    <div class="title-wrap"><img class="title" src="asset tombol/judul.png" alt="Trash Shorting" draggable="false"></div>
+    <button id="btnPlay" class="play" type="button" aria-label="Main"><img src="asset tombol/play.png" alt="" draggable="false"></button>
+    <p class="tip" id="tip" aria-live="polite"></p>
+    <button id="btnInfo" class="info-btn" type="button" aria-label="Info & cara bermain"><img src="asset tombol/info.png" alt="" draggable="false"></button>
+  </main>
+
+  <!-- Pilih level -->
+  <section id="levels" class="screen" aria-label="Pilih level">
+    <button id="btnBackLevel" class="back-btn" type="button" aria-label="Kembali"><img src="asset tombol/back2.png" alt="" draggable="false"></button>
+    <div class="lv-board">
+      <div class="lv-pill">Pilih Level</div>
+      <div class="lv-panel">
+        <div class="lv-grid">
+          <button class="lv" data-level="1" style="--i:0" type="button" aria-label="Level 1: Dasar Sortir">
+            <span class="lv-ico"><img src="level/1.png" alt="" draggable="false"><span class="lv-lock">🔒</span></span>
+            <span class="lv-meta"><span class="lv-name">Dasar Sortir</span><span class="lv-stars">☆☆☆</span></span>
+          </button>
+          <button class="lv" data-level="2" style="--i:1" type="button" aria-label="Level 2: Adu Cepat">
+            <span class="lv-ico"><img src="level/2.png" alt="" draggable="false"><span class="lv-lock">🔒</span></span>
+            <span class="lv-meta"><span class="lv-name">Adu Cepat</span><span class="lv-stars">☆☆☆</span></span>
+          </button>
+          <button class="lv" data-level="3" style="--i:2" type="button" aria-label="Level 3: Jaga Nyawa">
+            <span class="lv-ico"><img src="level/3.png" alt="" draggable="false"><span class="lv-lock">🔒</span></span>
+            <span class="lv-meta"><span class="lv-name">Jaga Nyawa</span><span class="lv-stars">☆☆☆</span></span>
+          </button>
+          <button class="lv" data-level="4" style="--i:3" type="button" aria-label="Level 4: Sampah B3">
+            <span class="lv-ico"><img src="level/4.png" alt="" draggable="false"><span class="lv-lock">🔒</span></span>
+            <span class="lv-meta"><span class="lv-name">Sampah B3</span><span class="lv-stars">☆☆☆</span></span>
+          </button>
+          <button class="lv" data-level="5" style="--i:4" type="button" aria-label="Level 5: Tong Terkunci">
+            <span class="lv-ico"><img src="level/5.png" alt="" draggable="false"><span class="lv-lock">🔒</span></span>
+            <span class="lv-meta"><span class="lv-name">Tong Terkunci</span><span class="lv-stars">☆☆☆</span></span>
+          </button>
+          <button class="lv" data-level="6" style="--i:5" type="button" aria-label="Level 6: Akselerasi">
+            <span class="lv-ico"><img src="level/6.png" alt="" draggable="false"><span class="lv-lock">🔒</span></span>
+            <span class="lv-meta"><span class="lv-name">Akselerasi</span><span class="lv-stars">☆☆☆</span></span>
+          </button>
+          <button class="lv" data-level="7" style="--i:6" type="button" aria-label="Level 7: Label Lenyap">
+            <span class="lv-ico"><img src="level/7.png" alt="" draggable="false"><span class="lv-lock">🔒</span></span>
+            <span class="lv-meta"><span class="lv-name">Label Lenyap</span><span class="lv-stars">☆☆☆</span></span>
+          </button>
+          <button class="lv" data-level="8" style="--i:7" type="button" aria-label="Level 8: Kesalahan Berantai">
+            <span class="lv-ico"><img src="level/8.png" alt="" draggable="false"><span class="lv-lock">🔒</span></span>
+            <span class="lv-meta"><span class="lv-name">Kesalahan Berantai</span><span class="lv-stars">☆☆☆</span></span>
+          </button>
+          <button class="lv" data-level="9" style="--i:8" type="button" aria-label="Level 9: Dua Jalur Belt">
+            <span class="lv-ico"><img src="level/9.png" alt="" draggable="false"><span class="lv-lock">🔒</span></span>
+            <span class="lv-meta"><span class="lv-name">Dua Jalur Belt</span><span class="lv-stars">☆☆☆</span></span>
+          </button>
+          <button class="lv" data-level="10" style="--i:9" type="button" aria-label="Level 10: Kiamat Total">
+            <span class="lv-ico"><img src="level/10.png" alt="" draggable="false"><span class="lv-lock">🔒</span></span>
+            <span class="lv-meta"><span class="lv-name">Kiamat Total</span><span class="lv-stars">☆☆☆</span></span>
+          </button>
+        </div>
+        <div class="lv-caption" id="lvCaption">Selesaikan level untuk membuka level berikutnya ⭐</div>
+      </div>
+      <div class="lv-conveyor" aria-hidden="true">
+        <div class="lv-belt"></div>
+        <i class="wheel l"></i><i class="wheel r"></i>
+        <div class="riders">
+          <img src="sampah anorganik/botol.png" alt="" style="--d:0s"><img src="sampah organik/apel.png" alt="" style="--d:-4s">
+          <img src="sampah b3/batre-removebg-preview.png" alt="" style="--d:-8s"><img src="sampah anorganik/kardus.png" alt="" style="--d:-12s">
+          <img src="sampah organik/pisang.png" alt="" style="--d:-16s">
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Info -->
+  <section id="info" class="screen dim" aria-label="Info dan cara bermain">
+    <button id="btnBackInfo" class="back-btn" type="button" aria-label="Kembali"><img src="asset tombol/back2.png" alt="" draggable="false"></button>
+    <div class="info-scroll">
+      <!-- JUDUL -->
+      <div class="info-title-box">
+        <div class="info-title">&#9851; Trash Shorting</div>
+        <div class="info-subtitle">Game Edukasi Pemilahan Sampah</div>
+      </div>
+
+      <!-- TENTANG GAME -->
+      <div class="info-card">
+        <div class="info-card-header">&#128214; Tentang Game</div>
+        <p>Trash Shorting adalah game edukasi interaktif yang mengajarkan cara memilah sampah dengan benar. Kamu bertugas menangkap dan membuang sampah ke tong yang tepat sebelum melewati belt conveyor!</p>
+      </div>
+
+      <!-- CARA BERMAIN -->
+      <div class="info-card">
+        <div class="info-card-header">&#127918; Cara Bermain</div>
+        <div class="info-step"><span class="info-num">1</span><span>Sampah bergerak di atas belt conveyor dari kiri ke kanan</span></div>
+        <div class="info-step"><span class="info-num">2</span><span><b>Drag &amp; drop</b> sampah ke tong yang sesuai jenisnya</span></div>
+        <div class="info-step"><span class="info-num">3</span><span>Jika sampah melewati ujung belt &rarr; dihitung <b class="txt-warn">terlewat</b></span></div>
+        <div class="info-step"><span class="info-num">4</span><span>Raih sebanyak mungkin bintang &#11088; untuk lanjut ke level berikutnya</span></div>
+      </div>
+
+      <!-- JENIS SAMPAH -->
+      <div class="info-card">
+        <div class="info-card-header">&#128465;&#65039; Jenis Sampah</div>
+        <div class="info-trash-row">
+          <div class="info-trash-item" style="border-color:rgba(80,220,120,0.55)">
+            <div class="info-trash-icon">&#127807;</div>
+            <div class="info-trash-name" style="color:#80ffaa">Organik</div>
+            <div class="info-trash-desc">Sisa makanan, daun, tulang, sayur, buah</div>
+          </div>
+          <div class="info-trash-item" style="border-color:rgba(80,180,255,0.55)">
+            <div class="info-trash-icon">&#9851;&#65039;</div>
+            <div class="info-trash-name" style="color:#80d4ff">Anorganik</div>
+            <div class="info-trash-desc">Botol, plastik, kardus, styrofoam, kemasan</div>
+          </div>
+          <div class="info-trash-item" style="border-color:rgba(255,100,80,0.55)">
+            <div class="info-trash-icon">&#9760;&#65039;</div>
+            <div class="info-trash-name" style="color:#ffaa88">B3 (Berbahaya)</div>
+            <div class="info-trash-desc">Baterai, aki, obat, lampu neon, HP bekas, limbah medis</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SISTEM SKOR -->
+      <div class="info-card">
+        <div class="info-card-header">&#11088; Sistem Bintang</div>
+        <div class="info-star-row"><span>&#11088;&#11088;&#11088;</span><span>Sempurna &mdash; semua benar, tidak ada yang terlewat</span></div>
+        <div class="info-star-row"><span>&#11088;&#11088;</span><span>Bagus &mdash; sebagian besar benar, nyawa tersisa</span></div>
+        <div class="info-star-row"><span>&#11088;</span><span>Cukup &mdash; minimal benar untuk lanjut level</span></div>
+        <div class="info-star-row txt-warn"><span>&#128128;</span><span>Nyawa habis atau waktu habis = Game Over</span></div>
+      </div>
+
+      <!-- LEVEL -->
+      <div class="info-card">
+        <div class="info-card-header">&#127942; 10 Level Tantangan</div>
+        <div class="info-level-grid">
+          <div class="info-lvl"><b>L1</b> Dasar Sortir</div>
+          <div class="info-lvl"><b>L2</b> Adu Cepat</div>
+          <div class="info-lvl"><b>L3</b> Jaga Nyawa</div>
+          <div class="info-lvl"><b>L4</b> Sampah B3</div>
+          <div class="info-lvl"><b>L5</b> Tong Terkunci</div>
+          <div class="info-lvl"><b>L6</b> Akselerasi</div>
+          <div class="info-lvl"><b>L7</b> Label Lenyap</div>
+          <div class="info-lvl"><b>L8</b> Kesalahan Berantai</div>
+          <div class="info-lvl"><b>L9</b> Dua Jalur Belt</div>
+          <div class="info-lvl info-lvl-final"><b>L10</b> &#9760;&#65039; Kiamat Total</div>
+        </div>
+      </div>
+
+      <!-- TIPS -->
+      <div class="info-card">
+        <div class="info-card-header">&#128161; Tips &amp; Trik</div>
+        <div class="info-tip">&#128161; Sampah <b class="txt-warn">B3 berwarna merah menyala</b> &mdash; jangan salah tong!</div>
+        <div class="info-tip">&#128161; Gunakan <b>combo</b> (benar berturut-turut) untuk bonus waktu ekstra</div>
+        <div class="info-tip">&#128161; Di level 7+, label tong hilang &mdash; hafal posisi tong sejak awal!</div>
+        <div class="info-tip">&#128161; Salah 2&times; berturut-turut di L8&ndash;L10 = penalti besar, jangan terburu-buru</div>
+      </div>
+
+      <div class="info-footer">&copy; 2026 EduSort &mdash; Belajar Memilah Sampah dengan Menyenangkan &#127758;</div>
+    </div>
+  </section>
+
+  <button id="btnSound" class="sound-btn" type="button" aria-label="Nyalakan / matikan suara">🔊</button>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <div id="curtain"></div>
+
+  <script src="script.js"></script>
+</body>
+</html>

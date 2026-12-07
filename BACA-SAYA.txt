@@ -1,0 +1,56 @@
+TRASH SHORTING - VERSI BARU (animasi + responsif)
+=================================================
+
+CARA MENJALANKAN
+  Windows : klik dua kali  JALANKAN.bat   -> otomatis membuka http://localhost:8000
+  Mac/Linux: jalankan  ./jalankan.sh        -> otomatis membuka http://localhost:8000
+  Tanpa apa-apa: klik dua kali index.html (Chrome/Edge) - game tetap bisa dimainkan.
+  (Python atau Node.js hanya dibutuhkan untuk mode localhost.)
+
+YANG BARU
+  Menu
+  - Splash, judul jatuh memantul + melayang, tombol Main berdenyut, awan & ikon daur ulang melayang
+  - Efek parallax mengikuti gerakan mouse, percikan saat layar diketuk, tip edukasi bergilir
+  - Pilih Level dibuat ulang (responsif): bintang terbaik per level, level berikutnya berdenyut,
+    level terkunci bergetar + pesan, conveyor dekoratif bergerak
+  - Tombol suara (mute) di semua halaman, tersimpan otomatis
+  Dalam game (level 1-10)
+  - Kartu nama level + hitung mundur 3-2-1-GO sebelum mulai
+  - Belt conveyor benar-benar bergerak (roda berputar, sampah "terbawa" belt)
+  - Sampah muncul memantul, bergoyang di belt, membesar saat diseret + jejak kilau
+  - Tong menyala saat sampah di atasnya; benar = ledakan konfeti + "+1", salah = percikan merah + getar
+  - Sampah terbang melengkung ke tong; bintang HUD berputar saat menyala
+  - Layar hasil: bintang muncul satu per satu + hujan konfeti; layar Game Over bergoyang
+  - Efek suara sintetis (klik, ambil, jatuh, hitung mundur, bintang) - tanpa file tambahan
+  - Maskot bisa diketuk: menampilkan fakta singkat tentang sampah
+  - Dekor latar per tema: awan (L1-2), daun (L3-7), bara api (L8-10)
+
+RESPONSIF
+  - HP portrait / landscape, tablet, laptop, layar lebar. HUD tidak lagi bertumpuk.
+  - HP portrait: muncul anjuran memutar ke landscape (ada tombol "Tetap main di layar tegak")
+  - Kecepatan sampah kini sama di semua layar & semua refresh rate (60/120/144 Hz).
+    Sebelumnya makin kecil layar / makin tinggi Hz = makin cepat = makin sulit.
+  - Tinggi layar HP memakai viewport dinamis (bagian bawah tidak lagi tertutup bilah browser)
+  - Area sentuh sampah diperluas; halaman tidak ikut ter-scroll / ter-zoom saat menyeret
+
+BUG YANG DIPERBAIKI
+  - script.js berisi sisa kode "Zombie Shooter" (rujukan ke btnExit, btnCredit, img/, audio/ yang
+    tidak ada) -> error JavaScript tiap membuka menu. Sudah dibersihkan, index.html & style.css
+    ikut dirapikan.
+  - Error saat nyawa terakhir hilang tepat ketika menjatuhkan sampah (dragEl bernilai null).
+  - Musik latar yang diblokir autoplay browser sekarang otomatis menyala di sentuhan pertama.
+  - Musik berhenti saat tab disembunyikan, lanjut saat dibuka lagi.
+
+PERUBAHAN FILE
+  Baru   : fx/boot.js, fx/fx.js, fx/fx.css (lapisan efek bersama untuk 10 level)
+  Ditulis ulang: index.html, style.css, script.js
+  level1-10.html: hanya ditambah 3 baris pemasangan fx + 3 titik kecil (kecepatan,
+    hitung mundur, nama file audio). Aturan & isi tiap level TIDAK diubah.
+  sound/sedang.wav (17,8 MB) dan mudah.wav (2,3 MB) diubah ke .mp3 128 kbps
+  (1 MB dan 0,2 MB) agar level cepat termuat di HP. Durasi sama persis.
+
+CATATAN
+  - Judul pada gambar tertulis "TRASH SHORTING" (kemungkinan maksudnya "SORTING").
+    Teks itu ada di dalam gambar judul.png sehingga tidak saya ubah.
+  - Progres level tetap di-reset saat game dibuka baru (perilaku asli kode kamu).
+    Bintang terbaik disimpan selama sesi yang sama.

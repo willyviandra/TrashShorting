@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Level 1 – Pengenalan</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100vw; height: 100vh; overflow: hidden; font-family: sans-serif; background: #000; }
+
+    /* Wrapper layar penuh */
+    #game-wrapper {
+      position: fixed; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      background: #000;
+    }
+
+    /* Container mengikuti rasio t1.png: 1440x1025 */
+    #game-container {
+      position: relative;
+      width:  min(100vw, calc(100vh * 1440 / 1025));
+      height: min(100vh, calc(100vw * 1025 / 1440));
+    }
+
+    #game-container > .bg-img {
+      position: absolute; inset: 0;
+      width: 100%; height: 100%;
+      display: block;
+    }
+
+    /* HUD — hanya tombol kembali & progress, tanpa background */
+    #hud {
+      position: absolute; top: 0; left: 0; right: 0;
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 18px;
+      background: none;
+      z-index: 100;
+    }
+    #back-btn {
+      cursor: pointer;
+      height: 44px; width: auto;
+      margin-top: 18px;
+      margin-left: 14px;
+      filter: drop-shadow(1px 1px 4px rgba(0,0,0,0.6));
+      transition: transform 0.15s;
+    }
+    #back-btn:hover { transform: scale(1.08); }
+
+    /* Stars — kanan atas */
+    #stars-hud {
+      position: absolute;
+      top: 10px; right: 18px;
+      font-size: 36px; z-index: 100; letter-spacing: 6px;
+      display: flex; gap: 4px;
+    }
+    #stars-hud .star {
+      transition: color 0.3s, text-shadow 0.3s;
+      color: rgba(255,255,255,0.35);
+      text-shadow: none;
+    }
+    #stars-hud .star.lit {
+      color: #fff;
+      text-shadow: 0 0 12px #fff, 0 0 24px #ffe066;
+    }
+
+    /* Progress */
+    #progress {
+      position: absolute;
+      left: 14px; top: 105px;
+      z-index: 100;
+      background: linear-gradient(145deg, rgba(10,25,55,0.90), rgba(0,0,0,0.80));
+      border: 1.5px solid rgba(100,180,255,0.22);
+      border-radius: 16px;
+      padding: 9px 16px;
+      font-size: clamp(11px,1.25vw,15px);
+      font-weight: bold;
+      color: white;
+      text-shadow: 1px 1px 4px #000;
+      white-space: nowrap;
+      box-shadow: 0 4px 18px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.07);
+      line-height: 2.0;
+      min-width: 120px;
+    }
+    #prog-done, #prog-total { color: #ffd700; }
+    #prog-correct { color: #44ff88; }
+    #prog-wrong   { color: #ff6b6b; }
+
+    /* Trash item — posisi absolute dalam container */
+    .trash-item {
+      position: absolute;
+      width: 10%;   /* diperbesar ~144px pada 1440px lebar */
+      aspect-ratio: 1;
+      cursor: grab; z-index: 50; user-select: none;
+    }
+    .trash-item img {
+      width: 100%; height: 100%; object-fit: contain; pointer-events: none;
+      filter: drop-shadow(2px 4px 6px rgba(0,0,0,0.5));
+    }
+    .trash-item.dragging {
+      cursor: grabbing; z-index: 999;
+      filter: drop-shadow(0 0 14px rgba(255,255,100,0.9));
+    }
+
+    /* Bins */
+    #bins {
+      position: absolute; bottom: 3%; left: 0; right: 0;
+      display: flex; justify-content: space-around; align-items: flex-end;
+      z-index: 60; padding: 0 10%;
+    }
+    .bin { display: flex; flex-direction: column; align-items: center; }
+    .bin img {
+      width: min(24vw, calc(24% * 1440 / 1025)); height: auto;
+      filter: drop-shadow(0 4px 8px rgba(0,0,0,0.5));
+      transition: filter 0.2s, transform 0.2s;
+    }
+    .bin-label {
+      color: white; font-size: clamp(11px,1.2vw,16px); font-weight: bold; margin-top: 4px;
+      text-shadow: 1px 1px 4px #000;
+      background: rgba(0,0,0,0.55); padding: 3px 10px; border-radius: 8px;
+    }
+    .bin.highlight img { filter: drop-shadow(0 0 16px yellow); transform: scale(1.1); }
+
+    /* Belt: pakai eskalator dari gambar t1.png, tidak perlu asset tambahan */
+
+    /* Feedback juga di dalam container */
+    #feedback {
+      position: absolute; top: 35%; left: 50%; transform: translateX(-50%);
+      font-size: clamp(20px, 3vw, 40px); font-weight: bold; z-index: 500;
+      pointer-events: none; opacity: 0; transition: opacity 0.3s;
+      text-shadow: 2px 2px 8px #000; white-space: nowrap;
+    }
+
+    /* result-screen juga di dalam container */
+    #result-screen {
+      position: absolute; inset: 0; background: rgba(0,0,0,0.85);
+      display: none; flex-direction: column; align-items: center; justify-content: center;
+      z-index: 1000; color: white; text-align: center;
+    }
+    #result-screen h1 { font-size: 44px; margin-bottom: 10px; }
+    #result-stars { font-size: 64px; letter-spacing: 8px; margin: 14px 0; text-shadow: 0 2px 12px #ffd700; }
+    #result-msg { font-size: 20px; margin-bottom: 10px; color: #ddd; }
+    #result-count { font-size: 18px; margin-bottom: 24px; color: #aaa; }
+    #result-screen button {
+      padding: 13px 30px; font-size: 18px; border: none;
+      border-radius: 12px; cursor: pointer; margin: 8px; color: white;
+    }
+    #btn-retry { background: #e67e22; } #btn-retry:hover { background: #ca6f1e; }
+    #btn-next  { background: #27ae60; } #btn-next:hover  { background: #1e8449; }
+    #btn-next:disabled { background: #555; cursor: not-allowed; opacity: 0.6; }
+    #btn-menu  { background: #2980b9; } #btn-menu:hover  { background: #1a6a99; }
+    /* ── QUIZ MODAL ── */
+    #quiz-modal { position:absolute;inset:0;background:rgba(0,0,40,.88);display:none;align-items:center;justify-content:center;z-index:1200; }
+    #quiz-modal.active { display:flex; }
+    #quiz-inner { background:linear-gradient(135deg,#1e1b4b,#312e81);border:2px solid #818cf8;border-radius:20px;padding:28px 32px;max-width:72%;text-align:center;color:#fff;box-shadow:0 8px 40px rgba(0,0,0,.7); }
+    #quiz-header { font-size:12px;color:#a5b4fc;letter-spacing:1px;text-transform:uppercase;margin-bottom:10px; }
+    #quiz-q { font-size:clamp(14px,2vw,22px);font-weight:bold;margin-bottom:20px;line-height:1.4; }
+    #quiz-opts { display:flex;gap:10px;justify-content:center;flex-wrap:wrap; }
+    .qbtn { padding:10px 22px;font-size:clamp(12px,1.5vw,17px);border:2px solid rgba(165,180,252,.4);background:rgba(99,102,241,.2);border-radius:12px;cursor:pointer;color:#fff;transition:all .15s;font-family:sans-serif; }
+    .qbtn:hover:not(:disabled) { background:rgba(99,102,241,.45);transform:scale(1.05); }
+    .qbtn.correct { background:#16a34a;border-color:#4ade80;pointer-events:none; }
+    .qbtn.wrong   { background:#b91c1c;border-color:#f87171;pointer-events:none; }
+    .qbtn:disabled { opacity:.6;cursor:default; }
+    #quiz-fb { margin-top:14px;font-size:clamp(12px,1.4vw,16px);min-height:22px;font-weight:bold; }
+
+    /* ── MASCOT ── */
+    #mascot { position:absolute; top:10px; left:55%; transform:translateX(-50%); z-index:110; text-align:center; pointer-events:none; display:flex; flex-direction:column; align-items:center; }
+    #mascot-face { font-size:clamp(36px,4.2vw,60px); line-height:1; filter:drop-shadow(0 2px 6px rgba(0,0,0,.6)); }
+    #mascot-face.mbounce { animation:mascotBounce .45s ease; }
+    @keyframes mascotBounce { 0%{transform:scale(1) rotate(0deg)} 30%{transform:scale(1.45) rotate(-10deg)} 65%{transform:scale(.88) rotate(5deg)} 100%{transform:scale(1) rotate(0deg)} }
+    #mascot-bubble { background:rgba(0,0,0,.75); color:#fff; font-size:clamp(9px,.95vw,13px); border-radius:8px; padding:3px 9px; margin-top:5px; opacity:0; transition:opacity .25s; white-space:nowrap; font-weight:bold; }
+    #mascot-bubble.show { opacity:1; }
+  </style>
+  <link rel="stylesheet" href="fx/fx.css">
+  <script src="fx/boot.js"></script>
+</head>
+<body>
+
+  <div id="game-wrapper">
+   <div id="game-container">
+    <img src="tampilan level/t1.png" class="bg-img" alt="bg" />
+
+    <div id="hud">
+      <img src="asset tombol/back2.png" id="back-btn" onclick="goBack()" alt="Kembali" />
+    </div>
+    <div id="progress">
+      <div>📦 <span id="prog-done">0</span> <span style="opacity:0.5">/</span> <span id="prog-total">0</span></div>
+      <div>✅ <span id="prog-correct">0</span> &nbsp;&nbsp; ❌ <span id="prog-wrong">0</span></div>
+    </div>
+    <div id="stars-hud">
+      <span class="star" id="star1">★</span>
+      <span class="star" id="star2">★</span>
+      <span class="star" id="star3">★</span>
+    </div>
+
+    <div id="bins">
+      <div class="bin" id="bin-organik" data-type="organik"
+           data-img-default="tempat sampah/organb.png"
+           data-img-open="tempat sampah/ort.png">
+        <img src="tempat sampah/organb.png" alt="Organik" />
+        <div class="bin-label">🌿 Organik</div>
+      </div>
+      <div class="bin" id="bin-anorganik" data-type="anorganik"
+           data-img-default="tempat sampah/nonb.png"
+           data-img-open="tempat sampah/ant.png">
+        <img src="tempat sampah/nonb.png" alt="Anorganik" />
+        <div class="bin-label">♻️ Anorganik</div>
+      </div>
+    </div>
+
+    <div id="feedback"></div>
+
+    <div id="mascot">
+      <span id="mascot-face">😊</span>
+      <div id="mascot-bubble"></div>
+    </div>
+
+    <div id="result-screen">
+      <h1>Level 1 Selesai!</h1>
+      <div id="result-stars">☆☆☆</div>
+      <div id="result-msg"></div>
+      <div id="result-count"></div>
+      <button id="btn-retry" onclick="restartGame()">🔄 Coba Lagi</button>
+      <button id="btn-next" onclick="goNext()">▶ Level 2</button>
+      <button id="btn-menu" onclick="goBack()">🏠 Menu Level</button>
+    </div>
+
+    <div id="quiz-modal">
+      <div id="quiz-inner">
+        <div id="quiz-header">❓ Kuis Pengetahuan</div>
+        <div id="quiz-q"></div>
+        <div id="quiz-opts"></div>
+        <div id="quiz-fb"></div>
+      </div>
+    </div>
+
+   </div><!-- end #game-container -->
+  </div><!-- end #game-wrapper -->
+
+  <script>
+    // 4 organik + 4 anorganik = 8 sampah
+    const trashPool = [
+      { src: 'sampah organik/apel.png',       type: 'organik' },
+      { src: 'sampah organik/pisang.png',     type: 'organik' },
+      { src: 'sampah organik/sayur.png',      type: 'organik' },
+      { src: 'sampah organik/tulang.png',     type: 'organik' },
+      { src: 'sampah anorganik/botol.png',    type: 'anorganik' },
+      { src: 'sampah anorganik/cup.png',      type: 'anorganik' },
+      { src: 'sampah anorganik/kardus.png',   type: 'anorganik' },
+      { src: 'sampah anorganik/keresek.png',  type: 'anorganik' },
+    ];
+
+    let correct = 0, wrong = 0, missed = 0, doneItems = 0, totalItems = 8;
+    const bgMusic = new Audio('sound/sedang.mp3'); bgMusic.loop = true; bgMusic.volume = 0.4;
+    const benarSfx = new Audio('sound/benar.wav');
+    const salahSfx = new Audio('sound/salah.wav');
+    const levelupSfx = new Audio('sound/levelup.mp3'); levelupSfx.volume = 0.7;
+    let queue = [];
+    let activeItems = [];   // setiap item bergerak mandiri
+    let dragItem = null;    // item yang sedang di-drag
+    let dragEl = null;
+    let dragOffsetX = 0, dragOffsetY = 0;
+    let isDragging = false;
+    let spawnTimer = null;
+    const SPEED = 1.2;
+    const SPAWN_INTERVAL = 2200; // ms antar spawn
+
+    function shuffle(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    // Posisi berdasarkan koordinat piksel t1.png (1440x1025):
+    // Kotak hitam kiri  : X=149..187  → mulai muncul dari sini
+    // Kotak hitam kanan : X=1239..1277 → selesai/hilang di sini
+    // Y tengah belt     : 600/1025 = 58.5%
+    const BELT_X_START = 149  / 1440;  // 10.3% – kotak hitam kiri
+    const BELT_X_END   = 1239 / 1440;  // 86%   – kotak hitam kanan
+    const BELT_Y       = 600  / 1025;  // 58.5% – tengah belt
+
+    function getContainer() { return document.getElementById('game-container'); }
+
+    function getBeltY() {
+      const c = getContainer();
+      const itemSize = c.offsetWidth * 0.07;
+      return c.offsetHeight * BELT_Y - itemSize / 2;
+    }
+
+    function calcStars() {
+      if (correct === 8) return 3;
+      if (correct >= 6) return 2;
+      if (correct >= 4) return 1;
+      return 0;
+    }
+
+    function updateStarsHUD() {
+      const s = calcStars();
+      for (let i = 1; i <= 3; i++) {
+        const el = document.getElementById('star' + i);
+        if (i <= s) el.classList.add('lit');
+        else        el.classList.remove('lit');
+      }
+    }
+
+    function startGame() {
+      correct = 0; wrong = 0; missed = 0; doneItems = 0;
+      bgMusic.currentTime = 0; bgMusic.play().catch(()=>{});
+      document.getElementById('result-screen').style.display = 'none';
+      for (let i = 1; i <= 3; i++) document.getElementById('star' + i).classList.remove('lit');
+      document.getElementById('prog-correct').textContent = 0;
+      document.getElementById('prog-wrong').textContent = 0;
+      queue = shuffle([...trashPool]);
+      totalItems = trashPool.length;
+      document.getElementById('prog-total').textContent = totalItems;
+      document.getElementById('prog-done').textContent = 0;
+      activeItems = [];
+      // Spawn pertama langsung, berikutnya tiap SPAWN_INTERVAL
+      spawnOne();
+      spawnTimer = setInterval(() => {
+        if (queue.length > 0) spawnOne();
+        else clearInterval(spawnTimer);
+      }, SPAWN_INTERVAL);
+    }
+
+    function spawnOne() {
+      if (queue.length === 0) return;
+      const data = queue.shift();
+      const container = getContainer();
+      const el = document.createElement('div');
+      el.className = 'trash-item';
+      const startX = container.offsetWidth * BELT_X_START;
+      el.style.left = startX + 'px';
+      el.style.top  = getBeltY() + 'px';
+      const img = document.createElement('img');
+      img.src = data.src; img.alt = data.type;
+      el.appendChild(img);
+      container.appendChild(el);
+      const item = { el, data, x: startX, moving: true, raf: null };
+      activeItems.push(item);
+      el.addEventListener('mousedown', (e) => onMouseDown(e, item));
+      el.addEventListener('touchstart', (e) => onTouchStart(e, item), { passive: false });
+      moveItem(item);
+    }
+
+    function moveItem(item) {
+      if (!item.moving) return;
+      item.x += SPEED * fxK(item);
+      item.el.style.left = item.x + 'px';
+      const container = getContainer();
+      if (item.x > container.offsetWidth * BELT_X_END) {
+        item.el.remove();
+        removeActive(item);
+        missed++; doneItems++;
+        document.getElementById('prog-done').textContent = doneItems;
+        showFeedback('❌ Terlewat!', '#ff5555');
+        updateStarsHUD();
+        checkAllDone();
+        return;
+      }
+      item.raf = requestAnimationFrame(() => moveItem(item));
+    }
+
+    function removeActive(item) {
+      const idx = activeItems.indexOf(item);
+      if (idx > -1) activeItems.splice(idx, 1);
+    }
+
+    function checkAllDone() {
+      if (doneItems >= totalItems && activeItems.length === 0) {
+        clearInterval(spawnTimer);
+        setTimeout(showQuizModal, 800);
+      }
+    }
+
+    // Mouse
+    function onMouseDown(e, item) {
+      e.preventDefault();
+      // Stop hanya item ini, yang lain tetap jalan
+      item.moving = false;
+      if (item.raf) cancelAnimationFrame(item.raf);
+      isDragging = true; dragEl = item.el; dragItem = item;
+      const cRect = getContainer().getBoundingClientRect();
+      const rect = dragEl.getBoundingClientRect();
+      dragOffsetX = e.clientX - rect.left; dragOffsetY = e.clientY - rect.top;
+      dragEl.classList.add('dragging'); highlightBins(true);
+      document.addEventListener('mousemove', onMouseMove);
+      document.addEventListener('mouseup', onMouseUp);
+    }
+    function onMouseMove(e) {
+      if (!isDragging || !dragEl) return;
+      const cRect = getContainer().getBoundingClientRect();
+      dragEl.style.left = (e.clientX - dragOffsetX - cRect.left) + 'px';
+      dragEl.style.top  = (e.clientY - dragOffsetY - cRect.top) + 'px';
+    }
+    function onMouseUp(e) {
+      if (!isDragging || !dragEl) return;
+      finishDrop(e.clientX, e.clientY);
+      document.removeEventListener('mousemove', onMouseMove);
+      document.removeEventListener('mouseup', onMouseUp);
+    }
+
+    // Touch
+    function onTouchStart(e, item) {
+      e.preventDefault();
+      item.moving = false;
+      if (item.raf) cancelAnimationFrame(item.raf);
+      isDragging = true; dragEl = item.el; dragItem = item;
+      const touch = e.touches[0], rect = dragEl.getBoundingClientRect();
+      dragOffsetX = touch.clientX - rect.left; dragOffsetY = touch.clientY - rect.top;
+      dragEl.classList.add('dragging'); highlightBins(true);
+      document.addEventListener('touchmove', onTouchMove, { passive: false });
+      document.addEventListener('touchend', onTouchEnd);
+    }
+    function onTouchMove(e) {
+      e.preventDefault();
+      if (!isDragging || !dragEl) return;
+      const touch = e.touches[0];
+      const cRect = getContainer().getBoundingClientRect();
+      dragEl.style.left = (touch.clientX - dragOffsetX - cRect.left) + 'px';
+      dragEl.style.top  = (touch.clientY - dragOffsetY - cRect.top) + 'px';
+    }
+    function onTouchEnd(e) {
+      if (!isDragging || !dragEl) return;
+      const touch = e.changedTouches[0];
+      finishDrop(touch.clientX, touch.clientY);
+      document.removeEventListener('touchmove', onTouchMove);
+      document.removeEventListener('touchend', onTouchEnd);
+    }
+
+    function finishDrop(cx, cy) {
+      isDragging = false;
+      if (dragEl) dragEl.classList.remove('dragging');
+      highlightBins(false);
+      let dropped = false;
+      document.querySelectorAll('.bin').forEach(bin => {
+        const rect = bin.getBoundingClientRect();
+        if (cx >= rect.left && cx <= rect.right && cy >= rect.top && cy <= rect.bottom) {
+          dropped = true;
+          if (bin.dataset.type === dragItem.data.type) {
+            correct++;
+            document.getElementById('prog-correct').textContent = correct;
+            showFeedback('✅ Benar!', '#44ff88');
+            benarSfx.currentTime = 0; benarSfx.play().catch(()=>{});
+            flickBin(bin);
+          } else {
+            wrong++;
+            document.getElementById('prog-wrong').textContent = wrong;
+            salahSfx.currentTime = 0; salahSfx.play().catch(()=>{});
+            showFeedback('❌ Salah!', '#ff5555');
+          }
+          doneItems++;
+          document.getElementById('prog-done').textContent = doneItems;
+          updateStarsHUD();
+          const _el = dragEl, _item = dragItem, _bin = bin;
+          dragEl = null; dragItem = null;
+          dropAnimate(_el, _bin, () => { removeActive(_item); checkAllDone(); });
+        }
+      });
+      if (!dropped && dragItem) {
+        // Kembalikan ke belt dan lanjut bergerak
+        dragEl.style.top = getBeltY() + 'px';
+        dragItem.moving = true;
+        moveItem(dragItem);
+        dragEl = null; dragItem = null;
+      }
+    } // end finishDrop
+
+    function dropAnimate(el, binEl, onDone) {
+      const er = el.getBoundingClientRect();
+      const br = binEl.getBoundingClientRect();
+      const dx = (br.left + br.width / 2) - (er.left + er.width / 2);
+      const dy = (br.top + br.height / 2) - (er.top + er.height / 2);
+      el.style.pointerEvents = 'none';
+      el.style.transition = 'transform 0.25s ease-in, opacity 0.25s ease-in';
+      requestAnimationFrame(() => {
+        el.style.transform = `translate(${dx}px, ${dy}px) scale(0.05)`;
+        el.style.opacity = '0';
+      });
+      setTimeout(() => { el.remove(); if (onDone) onDone(); }, 280);
+    }
+
+    function flickBin(bin) {
+      const img = bin.querySelector('img');
+      img.src = bin.dataset.imgOpen;
+      setTimeout(() => { img.src = bin.dataset.imgDefault; }, 800);
+    }
+
+    function highlightBins(on) {
+      document.querySelectorAll('.bin').forEach(b => b.classList.toggle('highlight', on));
+    }
+
+    function showFeedback(text, color) {
+      const fb = document.getElementById('feedback');
+      fb.textContent = text; fb.style.color = color; fb.style.opacity = '1';
+      setTimeout(() => { fb.style.opacity = '0'; }, 1000);
+      if (color === '#44ff88') setMascot('happy');
+      else if (color === '#ffaa00') setMascot('panic');
+      else if (text.includes('Terlewat') || text.includes('lewat')) setMascot('shocked');
+      else setMascot('worried');
+    }
+
+    function showResult() {
+      setMascot('celebrate');
+      const stars = calcStars();
+      const starStr = '★'.repeat(stars) + '☆'.repeat(3 - stars);
+      document.getElementById('result-stars').textContent = starStr;
+      const msgs = ['Coba lagi ya! 💪', 'Lumayan! 👍', 'Bagus! 😊', 'Sempurna! 🎉'];
+      document.getElementById('result-msg').textContent = msgs[stars];
+      document.getElementById('result-count').textContent = `Benar: ${correct} | Salah: ${wrong} | Terlewat: ${missed}`;
+      const btnNext = document.getElementById('btn-next');
+      if (stars < 1) {
+        btnNext.disabled = true;
+        btnNext.title = 'Raih minimal 1 bintang dulu!';
+      } else {
+        btnNext.disabled = false;
+        btnNext.title = '';
+      }
+      if (stars >= 1) localStorage.setItem('pjg_level_1_done', '1');
+      bgMusic.pause();
+      levelupSfx.currentTime = 0; levelupSfx.play().catch(()=>{});
+      document.getElementById('result-screen').style.display = 'flex';
+    }
+
+    function restartGame() {
+      clearInterval(spawnTimer);
+      activeItems.forEach(item => {
+        item.moving = false;
+        if (item.raf) cancelAnimationFrame(item.raf);
+        item.el.remove();
+      });
+      activeItems = [];
+      dragEl = null; dragItem = null;
+      fxStart();
+    }
+
+    function goBack() { bgMusic.pause(); sessionStorage.setItem('pjg_from_level','1'); window.location.href = 'index.html'; }
+    function goNext()  { bgMusic.pause(); window.location.href = 'level2.html'; }
+
+    // ── MASCOT ──
+    const _mascotStates = {
+      idle:      { face: '😊', msg: '' },
+      happy:     { face: '🥳', msg: 'Bagus!' },
+      worried:   { face: '😟', msg: 'Hati-hati!' },
+      shocked:   { face: '😱', msg: 'Jangan dilewat!' },
+      panic:     { face: '😰', msg: 'Hampir habis!' },
+      cry:       { face: '😢', msg: 'Game Over...' },
+      celebrate: { face: '🎉', msg: 'Hebat sekali!' }
+    };
+    let _mascotTimer = null;
+    function setMascot(state) {
+      const s = _mascotStates[state] || _mascotStates.idle;
+      const faceEl = document.getElementById('mascot-face');
+      const bubbleEl = document.getElementById('mascot-bubble');
+      if (!faceEl) return;
+      faceEl.textContent = s.face;
+      faceEl.classList.remove('mbounce');
+      void faceEl.offsetWidth;
+      faceEl.classList.add('mbounce');
+      bubbleEl.textContent = s.msg;
+      if (s.msg) bubbleEl.classList.add('show'); else bubbleEl.classList.remove('show');
+      clearTimeout(_mascotTimer);
+      if (state !== 'idle' && state !== 'cry' && state !== 'celebrate') {
+        _mascotTimer = setTimeout(() => setMascot('idle'), 1800);
+      }
+    }
+
+    // ── KUIS ──
+    const levelQuiz = {
+      q: 'Kulit pisang termasuk jenis sampah apa?',
+      choices: ['Organik', 'Anorganik', 'B3'],
+      answer: 0,
+      exp: 'Kulit pisang berasal dari makhluk hidup dan dapat terurai secara alami.'
+    };
+    function showQuizModal() {
+      const modal = document.getElementById('quiz-modal');
+      document.getElementById('quiz-q').textContent = levelQuiz.q;
+      const opts = document.getElementById('quiz-opts');
+      opts.innerHTML = ''; document.getElementById('quiz-fb').textContent = '';
+      levelQuiz.choices.forEach((ch, i) => {
+        const btn = document.createElement('button');
+        btn.className = 'qbtn'; btn.textContent = ch;
+        btn.onclick = () => answerQuiz(i);
+        opts.appendChild(btn);
+      });
+      modal.classList.add('active');
+    }
+    function answerQuiz(idx) {
+      const btns = document.querySelectorAll('.qbtn');
+      btns.forEach(b => b.disabled = true);
+      const ok = idx === levelQuiz.answer;
+      btns[idx].classList.add(ok ? 'correct' : 'wrong');
+      if (!ok) btns[levelQuiz.answer].classList.add('correct');
+      const fb = document.getElementById('quiz-fb');
+      fb.textContent = ok ? '✅ Benar! ' + levelQuiz.exp : '❌ Salah! ' + levelQuiz.exp;
+      fb.style.color = ok ? '#4ade80' : '#f87171';
+      setTimeout(() => { document.getElementById('quiz-modal').classList.remove('active'); showResult(); }, 2200);
+    }
+
+    fxStart();
+  </script>
+  <script src="fx/fx.js"></script>
+</body>
+</html>
